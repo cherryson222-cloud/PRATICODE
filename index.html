@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Montserrat:wght@400;700&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-black text-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        // Configuração do Worker do PDF.js para processamento de PDF -> JPG
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // Icons components (replacing lucide-react imports)
+        const Icon = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Plus = (props) => <Icon {...props}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></Icon>;
+        const Trash2 = (props) => <Icon {...props}><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></Icon>;
+        const Download = (props) => <Icon {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></Icon>;
+        const Award = (props) => <Icon {...props}><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></Icon>;
+        const Briefcase = (props) => <Icon {...props}><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></Icon>;
+        const GraduationCap = (props) => <Icon {...props}><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></Icon>;
+        const Phone = (props) => <Icon {...props}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></Icon>;
+        const Mail = (props) => <Icon {...props}><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></Icon>;
+        const MapPin = (props) => <Icon {...props}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></Icon>;
+        const Globe = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></Icon>;
+
+        const ResumeGenerator = () => {
+          const [activeSection, setActiveSection] = useState('landing');
+          const [resumeData, setResumeData] = useState({
+            personal: { name: '', title: '', email: '', phone: '', location: '', website: '', photo: null },
+            summary: '',
+            experience: [],
+            education: [],
+            skills: [],
+            languages: [],
+            template: 'modern',
+            accentColor: '#DC2626',
+            font: "'Roboto', sans-serif"
+          });
+          const previewRef = useRef(null);
+          
+          // File Converter States
+          const [converterMode, setConverterMode] = useState('txt-to-pdf'); // txt-to-pdf, merge-pdf, pdf-to-jpg
+          const [uploadedFiles, setUploadedFiles] = useState([]);
+          const [isDragging, setIsDragging] = useState(false);
+          const [isProcessing, setIsProcessing] = useState(false);
+          const [convertedFile, setConvertedFile] = useState(null);
+          const fileInputRef = useRef(null);
+          const jsonInputRef = useRef(null);
+          const [progress, setProgress] = useState({ current: 0, total: 0 });
+          const [logs, setLogs] = useState([]);
+          const [useServerMode, setUseServerMode] = useState(false);
+          const [isHighPriority, setIsHighPriority] = useState(false);
+          const [ocrResult, setOcrResult] = useState("");
+
+          // File Converter Logic
+          // ------------------------------------------------------------
+          const handlePhotoUpload = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                setResumeData(prev => ({
+                  ...prev,
+                  personal: { ...prev.personal, photo: reader.result }
+                }));
+              };
+              reader.readAsDataURL(file);
+            }
+          };
+
+          const handleFileChange = (e) => {
+            if (e.target.files) {
+              setUploadedFiles(prev => [...prev, ...Array.from(e.target.files)]);
+            }
+          };
+
+          const handleDrop = (e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files) {
+              setUploadedFiles(prev => [...prev, ...Array.from(e.dataTransfer.files)]);
+            }
+          };
+
+          const removeFile = (index) => {
+            setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+            if (uploadedFiles.length <= 1) setConvertedFile(null);
+          };
+
+          const addLog = (msg, type = 'info') => {
+            setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`]);
+          };
+
+          // Lógica de Processamento ("Backend" Local)
+          const processTxtToPdf = async (file) => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const text = await file.text();
+            const lines = doc.splitTextToSize(text, 180);
+
+            doc.setFontSize(12);
+            doc.text(lines, 10, 10);
+
+            const blob = doc.output('blob');
+            return { blob, name: file.name.replace(/\.[^/.]+$/, "") + ".pdf" };
+          };
+
+          const processDocxToPdf = async (file) => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+            const text = result.value;
+            const lines = doc.splitTextToSize(text, 180);
+            
+            doc.setFontSize(12);
+            doc.text(lines, 10, 10);
+            
+            const blob = doc.output('blob');
+            return { blob, name: file.name.replace(/\.[^/.]+$/, "") + ".pdf" };
+          };
+
+          const processMergePdf = async (files, onProgress) => {
+            const { PDFDocument } = PDFLib;
+            const mergedPdf = await PDFDocument.create();
+
+            for (let i = 0; i < files.length; i++) {
+                addLog(`Mesclando arquivo ${i + 1}/${files.length}: ${files[i].name}`, 'process');
+                const file = files[i];
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                copiedPages.forEach((page) => mergedPdf.addPage(page));
+                onProgress(i + 1);
+                await new Promise(r => setTimeout(r, 10)); // Yield to UI
+            }
+
+            const pdfBytes = await mergedPdf.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            return {
+                url: URL.createObjectURL(blob),
+                name: 'arquivos_combinados.pdf'
+            };
+          };
+
+          const processPdfToJpg = async (file) => {
+            const images = [];
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+            
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 2 });
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                await page.render({ canvasContext: context, viewport: viewport }).promise;
+                
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+                images.push({ blob, name: `${file.name.replace('.pdf', '')}_pag${i}.jpg` });
+            }
+            return images; // Retorna array de imagens
+          };
+
+          const processImages = async (file) => {
+            const imgBitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            canvas.width = imgBitmap.width;
+            canvas.height = imgBitmap.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(imgBitmap, 0, 0);
+            
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            return { blob, name: file.name.split('.')[0] + ".png" };
+          };
+
+          const processSpreadsheet = async (file, mode) => {
+             const arrayBuffer = await file.arrayBuffer();
+             const workbook = XLSX.read(arrayBuffer);
+             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+             
+             let content, ext, type;
+             if (mode === 'xlsx-to-csv') {
+                 content = XLSX.utils.sheet_to_csv(firstSheet);
+                 ext = 'csv';
+                 type = 'text/csv';
+             } else {
+                 content = JSON.stringify(XLSX.utils.sheet_to_json(firstSheet), null, 2);
+                 ext = 'json';
+                 type = 'application/json';
+             }
+             
+             const blob = new Blob([content], { type });
+             return { blob, name: file.name.replace(/\.[^/.]+$/, "") + "." + ext };
+          };
+
+          // Backend API Logic
+          const processServerSide = async () => {
+             setIsProcessing(true);
+             setLogs([]);
+             addLog("Iniciando upload para o servidor...", "info");
+             
+             try {
+                 const formData = new FormData();
+                 uploadedFiles.forEach(file => formData.append('files', file));
+                 formData.append('mode', converterMode);
+                 formData.append('priority', isHighPriority ? 'high' : 'low');
+
+                 // 1. Create Job
+                 let res;
+                 try {
+                     res = await fetch('http://127.0.0.1:8000/api/convert', {
+                         method: 'POST',
+                         body: formData
+                     });
+                 } catch (e) {
+                     console.error("Erro detalhado de conexão:", e);
+                     throw new Error("Falha de conexão. Verifique se o servidor backend está rodando em 127.0.0.1:8000.");
+                 }
+                 
+                 if (!res.ok) throw new Error(`Erro no servidor: ${res.statusText}`);
+                 
+                 const { job_id } = await res.json();
+                 addLog(`Job criado: ${job_id}. Aguardando processamento...`, "info");
+
+                 // 2. Poll Status
+                 await new Promise((resolve, reject) => {
+                     const pollInterval = setInterval(async () => {
+                         try {
+                             const statusRes = await fetch(`http://127.0.0.1:8000/api/jobs/${job_id}`);
+                             if (!statusRes.ok) throw new Error("Erro ao verificar status do job");
+                             
+                             const status = await statusRes.json();
+
+                             if (status.status === 'processing') {
+                                 setProgress({ current: status.current, total: status.total });
+                             } else if (status.status === 'completed') {
+                                 clearInterval(pollInterval);
+                                 const filename = status.download_url.split('/').pop();
+                                 setConvertedFile({
+                                     url: `http://127.0.0.1:8000${status.download_url}`,
+                                     name: filename
+                                 });
+                                 addLog("Processamento remoto concluído!", "success");
+                                 resolve();
+                             } else if (status.status === 'failed') {
+                                 clearInterval(pollInterval);
+                                 reject(new Error(status.error || "Erro desconhecido no worker"));
+                             }
+                         } catch (err) {
+                             clearInterval(pollInterval);
+                             reject(err);
+                         }
+                     }, 1000);
+                 });
+
+             } catch (err) {
+                 addLog(`Erro no servidor: ${err.message}`, "error");
+             } finally {
+                 setIsProcessing(false);
+             }
+          };
+
+          const processOCR = async () => {
+              if (uploadedFiles.length === 0) return;
+              setIsProcessing(true);
+              addLog("Enviando para OCR (Tesseract)...", "info");
+              
+              try {
+                  const formData = new FormData();
+                  formData.append('file', uploadedFiles[0]);
+                  formData.append('lang', 'por'); // Default Portuguese
+
+                  const res = await fetch('http://127.0.0.1:8000/api/ocr', { method: 'POST', body: formData });
+                  if (!res.ok) throw new Error("Erro no OCR");
+                  
+                  const data = await res.json();
+                  setOcrResult(data.text);
+                  addLog("Texto extraído com sucesso!", "success");
+              } catch (e) {
+                  addLog(`Erro OCR: ${e.message}`, "error");
+              } finally {
+                  setIsProcessing(false);
+              }
+          };
+
+          const processEditPDF = async () => {
+              if (uploadedFiles.length === 0) return;
+              const textToAdd = prompt("Digite o texto para adicionar ao PDF:");
+              if (!textToAdd) return;
+
+              setIsProcessing(true);
+              try {
+                  const formData = new FormData();
+                  formData.append('file', uploadedFiles[0]);
+                  formData.append('text', textToAdd);
+                  formData.append('x', 100);
+                  formData.append('y', 100);
+
+                  const res = await fetch('http://127.0.0.1:8000/api/edit-pdf', { method: 'POST', body: formData });
+                  if (!res.ok) throw new Error("Erro na edição");
+
+                  const blob = await res.blob();
+                  setConvertedFile({
+                      url: URL.createObjectURL(blob),
+                      name: "edited_" + uploadedFiles[0].name
+                  });
+                  addLog("PDF Editado com sucesso!", "success");
+              } catch (e) {
+                  addLog(`Erro Edição: ${e.message}`, "error");
+              } finally {
+                  setIsProcessing(false);
+              }
+          };
+
+          // Gerenciador de Fila e Concorrência
+          const startConversion = async () => {
+             if (uploadedFiles.length === 0) return;
+             
+             if (converterMode === 'pdf-to-docx' && !useServerMode) {
+                 alert("A conversão de PDF para Word requer o Modo Servidor. Por favor, ative a opção 'Modo Servidor' (checkbox acima).");
+                 return;
+             }
+
+             if (useServerMode) {
+                 if (converterMode === 'ocr-pdf') {
+                     await processOCR();
+                     return;
+                 }
+                 if (converterMode === 'edit-pdf') {
+                     await processEditPDF();
+                     return;
+                 }
+                 await processServerSide();
+                 return;
+             }
+
+             setIsProcessing(true);
+             setConvertedFile(null);
+             setLogs([]);
+             setProgress({ current: 0, total: uploadedFiles.length });
+             addLog(`Iniciando job de conversão para ${uploadedFiles.length} arquivos...`, 'start');
+
+             try {
+                 // Caso especial: Merge PDF (processa todos juntos)
+                 if (converterMode === 'merge-pdf') {
+                     const result = await processMergePdf(uploadedFiles, (c) => setProgress(p => ({ ...p, current: c })));
+                     setConvertedFile(result);
+                     addLog("Merge concluído com sucesso.", 'success');
+                     setIsProcessing(false);
+                     return;
+                 }
+
+                 // Processamento em Lote (Batch Processing)
+                 const zip = new JSZip();
+                 const BATCH_SIZE = 5; // Simula 5 workers concorrentes
+                 
+                 for (let i = 0; i < uploadedFiles.length; i += BATCH_SIZE) {
+                     const batch = uploadedFiles.slice(i, i + BATCH_SIZE);
+                     addLog(`Processando lote ${Math.floor(i/BATCH_SIZE) + 1}...`, 'info');
+                     
+                     await Promise.all(batch.map(async (file) => {
+                         try {
+                             let result;
+                             if (converterMode === 'txt-to-pdf') result = await processTxtToPdf(file);
+                             else if (converterMode === 'docx-to-pdf') result = await processDocxToPdf(file);
+                             else if (converterMode === 'pdf-to-jpg') {
+                                 const images = await processPdfToJpg(file);
+                                 images.forEach(img => zip.file(img.name, img.blob));
+                                 addLog(`Convertido: ${file.name} -> ${images.length} imagens`, 'success');
+                                 return; // Retorno antecipado para evitar zip.file duplicado abaixo
+                             }
+                             else if (converterMode === 'img-convert') result = await processImages(file);
+                             else if (converterMode === 'xlsx-to-csv') result = await processSpreadsheet(file, 'xlsx-to-csv');
+                             else if (converterMode === 'xlsx-to-json') result = await processSpreadsheet(file, 'xlsx-to-json');
+
+                             if (result) {
+                                 zip.file(result.name, result.blob);
+                                 addLog(`Convertido: ${file.name} -> ${result.name}`, 'success');
+                             }
+                         } catch (err) {
+                             addLog(`Erro ao converter ${file.name}: ${err.message}`, 'error');
+                         }
+                     }));
+
+                     setProgress(prev => ({ ...prev, current: Math.min(prev.current + BATCH_SIZE, prev.total) }));
+                     await new Promise(r => setTimeout(r, 50)); // Yield para UI não travar
+                 }
+
+                 const content = await zip.generateAsync({ type: 'blob' });
+                 setConvertedFile({
+                     url: URL.createObjectURL(content),
+                     name: `arquivos_convertidos_${new Date().getTime()}.zip`
+                 });
+                 addLog("Todos os arquivos processados. ZIP gerado.", 'done');
+
+             } catch (error) {
+                 console.error(error);
+                 addLog(`Erro fatal no job: ${error.message}`, 'error');
+                 alert("Erro durante a conversão: " + error.message);
+             } finally {
+                 setIsProcessing(false);
+             }
+          };
+
+          const addExperience = () => {
+            setResumeData({
+              ...resumeData,
+              experience: [...resumeData.experience, { company: '', position: '', period: '', description: '' }]
+            });
+          };
+
+          const updateExperience = (index, field, value) => {
+            const updated = [...resumeData.experience];
+            updated[index][field] = value;
+            setResumeData({ ...resumeData, experience: updated });
+          };
+
+          const removeExperience = (index) => {
+            setResumeData({
+              ...resumeData,
+              experience: resumeData.experience.filter((_, i) => i !== index)
+            });
+          };
+
+          const addEducation = () => {
+            setResumeData({
+              ...resumeData,
+              education: [...resumeData.education, { school: '', degree: '', period: '', details: '' }]
+            });
+          };
+
+          const updateEducation = (index, field, value) => {
+            const updated = [...resumeData.education];
+            updated[index][field] = value;
+            setResumeData({ ...resumeData, education: updated });
+          };
+
+          const removeEducation = (index) => {
+            setResumeData({
+              ...resumeData,
+              education: resumeData.education.filter((_, i) => i !== index)
+            });
+          };
+
+          const addSkill = () => {
+            setResumeData({
+              ...resumeData,
+              skills: [...resumeData.skills, '']
+            });
+          };
+
+          const updateSkill = (index, value) => {
+            const updated = [...resumeData.skills];
+            updated[index] = value;
+            setResumeData({ ...resumeData, skills: updated });
+          };
+
+          const removeSkill = (index) => {
+            setResumeData({
+              ...resumeData,
+              skills: resumeData.skills.filter((_, i) => i !== index)
+            });
+          };
+
+          const addLanguage = () => {
+            setResumeData({
+              ...resumeData,
+              languages: [...(resumeData.languages || []), { name: '', level: 'Básico' }]
+            });
+          };
+
+          const updateLanguage = (index, field, value) => {
+            const updated = [...(resumeData.languages || [])];
+            updated[index][field] = value;
+            setResumeData({ ...resumeData, languages: updated });
+          };
+
+          const removeLanguage = (index) => {
+            setResumeData({
+              ...resumeData,
+              languages: (resumeData.languages || []).filter((_, i) => i !== index)
+            });
+          };
+
+          // Drag and Drop Handlers
+          const handleDragStart = (e, index, type) => {
+            e.dataTransfer.setData('index', index);
+            e.dataTransfer.setData('type', type);
+          };
+
+          const handleDropItem = (e, dropIndex, type) => {
+            const dragIndex = Number(e.dataTransfer.getData('index'));
+            const dragType = e.dataTransfer.getData('type');
+            if (dragType !== type) return;
+            
+            const items = [...resumeData[type]];
+            const [reorderedItem] = items.splice(dragIndex, 1);
+            items.splice(dropIndex, 0, reorderedItem);
+            setResumeData({ ...resumeData, [type]: items });
+          };
+
+          const saveJSON = () => {
+            const dataStr = JSON.stringify(resumeData, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${resumeData.personal.name || "dados_curriculo"}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          };
+
+          const loadJSON = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              try {
+                const parsedData = JSON.parse(event.target.result);
+                setResumeData(parsedData);
+                alert("Dados carregados com sucesso!");
+              } catch (err) {
+                alert("Erro ao ler o arquivo JSON.");
+              }
+            };
+            reader.readAsText(file);
+            e.target.value = null;
+          };
+
+          const generateServerSideResume = async () => {
+              const element = previewRef.current;
+              // Simple extraction of HTML for demo. 
+              // Ideally, send the JSON data and render with Jinja2 on backend.
+              const html = element.outerHTML;
+              
+              try {
+                  const res = await fetch('http://127.0.0.1:8000/api/generate-resume', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ html })
+                  });
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `${resumeData.personal.name || 'resume'}.pdf`;
+                  link.click();
+              } catch (e) {
+                  alert("Erro ao gerar PDF no servidor");
+              }
+          };
+
+          const translateResume = async (targetLang) => {
+              if (!useServerMode) {
+                  alert("Ative o Modo Servidor (checkbox acima) para usar a tradução automática.");
+                  return;
+              }
+              
+              addLog(`Iniciando tradução para ${targetLang}...`, 'info');
+              
+              try {
+                  const res = await fetch('http://127.0.0.1:8000/api/translate-resume', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ data: resumeData, target_lang: targetLang })
+                  });
+                  
+                  if (!res.ok) throw new Error("Erro na tradução");
+                  
+                  const translatedData = await res.json();
+                  setResumeData(translatedData);
+                  addLog("Currículo traduzido com sucesso!", "success");
+              } catch (e) {
+                  addLog(`Erro na tradução: ${e.message}`, "error");
+                  alert("Erro ao traduzir: " + e.message);
+              }
+          };
+
+          const downloadPDF = () => {
+            if (useServerMode) {
+                generateServerSideResume();
+                return;
+            }
+            
+            const element = previewRef.current;
+            const opt = {
+              margin: 0.5,
+              filename: `${resumeData.personal.name || 'curriculo'}.pdf`,
+              image: { type: 'jpeg', quality: 0.98 },
+              html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+              jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            
+            if (window.html2pdf) {
+                html2pdf().set(opt).from(element).save();
+            } else {
+                alert('Biblioteca PDF não carregada.');
+            }
+          };
+
+          const COLORS = [
+            { name: 'Vermelho', value: '#DC2626' }, // Red
+            { name: 'Azul Navy', value: '#1E3A8A' }, // Navy Blue
+            { name: 'Verde Esmeralda', value: '#059669' }, // Emerald
+            { name: 'Dourado', value: '#D97706' }, // Gold
+            { name: 'Roxo Real', value: '#7C3AED' }, // Royal Purple
+            { name: 'Carvão', value: '#374151' }, // Charcoal
+            { name: 'Coral', value: '#F87171' } // Coral
+          ];
+
+          const FONTS = [
+            { name: 'Roboto (Padrão)', value: "'Roboto', sans-serif" },
+            { name: 'Lato (Moderno)', value: "'Lato', sans-serif" },
+            { name: 'Montserrat (Geométrico)', value: "'Montserrat', sans-serif" },
+            { name: 'Merriweather (Clássico)', value: "'Merriweather', serif" },
+            { name: 'Playfair (Elegante)', value: "'Playfair Display', serif" }
+          ];
+
+          if (activeSection === 'converter') {
+            return (
+              <div className="min-h-screen bg-black text-white">
+                <header className="bg-gray-900 border-b border-red-600 p-4 sticky top-0 z-50">
+                  <div className="max-w-7xl mx-auto flex justify-between items-center">
+                    <h1 className="text-2xl font-black text-red-600 uppercase tracking-wider">Ferramentas PDF</h1>
+                    <button
+                      onClick={() => setActiveSection('landing')}
+                      className="text-gray-400 hover:text-white transition"
+                    >
+                      ← Voltar ao Início
+                    </button>
+                  </div>
+                </header>
+                
+                <div className="max-w-4xl mx-auto p-6">
+                    {/* Tool Selector */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                        {[
+                            { id: 'txt-to-pdf', label: 'TXT para PDF' },
+                            { id: 'docx-to-pdf', label: 'DOCX para PDF' },
+                            { id: 'merge-pdf', label: 'Juntar PDF' },
+                            { id: 'pdf-to-jpg', label: 'PDF para JPG' },
+                            { id: 'img-convert', label: 'Converter Imagem' },
+                            { id: 'pdf-to-docx', label: 'PDF para Word (Server)' }
+                        ].map(tool => (
+                            <button
+                                key={tool.id}
+                                onClick={() => setConverterMode(tool.id)}
+                                className={`p-4 border rounded-lg transition ${
+                                    converterMode === tool.id 
+                                    ? 'border-red-600 bg-red-600/10 text-white' 
+                                    : 'border-gray-700 bg-gray-800 text-gray-400 hover:border-red-600'
+                                }`}
+                            >
+                                <div className="font-bold uppercase">{tool.label}</div>
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Server Mode Toggle */}
+                    <div className="flex justify-end mb-4 gap-4">
+                        <label className="flex items-center gap-2 cursor-pointer bg-gray-800 px-4 py-2 rounded border border-gray-700">
+                            <input 
+                                type="checkbox" 
+                                checked={useServerMode} 
+                                onChange={(e) => setUseServerMode(e.target.checked)}
+                                className="w-4 h-4 accent-red-600"
+                            />
+                            <span className="text-sm font-bold uppercase text-gray-300">Modo Servidor (Alta Performance)</span>
+                        </label>
+
+                        <label className={`flex items-center gap-2 cursor-pointer px-4 py-2 rounded border transition ${isHighPriority ? 'bg-yellow-600/20 border-yellow-500' : 'bg-gray-800 border-gray-700'}`}>
+                            <input 
+                                type="checkbox" 
+                                checked={isHighPriority} 
+                                onChange={(e) => setIsHighPriority(e.target.checked)}
+                                className="w-4 h-4 accent-yellow-500"
+                                disabled={!useServerMode}
+                            />
+                            <span className={`text-sm font-bold uppercase ${isHighPriority ? 'text-yellow-500' : 'text-gray-500'}`}>Alta Prioridade (VIP)</span>
+                        </label>
+                    </div>
+
+                    {/* Drop Zone */}
+                    <div 
+                        className={`border-2 border-dashed rounded-xl p-12 text-center transition-all ${
+                            isDragging ? 'border-red-600 bg-red-600/10' : 'border-gray-700 bg-gray-900'
+                        }`}
+                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                        onDragLeave={() => setIsDragging(false)}
+                        onDrop={handleDrop}
+                    >
+                        <div className="flex flex-col items-center gap-4">
+                            <Download size={48} className="text-gray-500" />
+                            <div>
+                                <p className="text-xl font-bold mb-2">Arraste arquivos aqui</p>
+                                <p className="text-gray-500 mb-4">ou</p>
+                                <button 
+                                    onClick={() => fileInputRef.current.click()}
+                                    className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded font-bold uppercase tracking-wider"
+                                >
+                                    Selecionar Arquivos
+                                </button>
+                                <input 
+                                    type="file" 
+                                    multiple 
+                                    ref={fileInputRef} 
+                                    className="hidden" 
+                                    onChange={handleFileChange} 
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* File List */}
+                    {uploadedFiles.length > 0 && (
+                        <div className="mt-8 bg-gray-900 rounded-lg p-6 border border-gray-700">
+                            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                                Arquivos Selecionados 
+                                <span className="bg-red-600 text-xs px-2 py-1 rounded-full">{uploadedFiles.length}</span>
+                            </h3>
+                            <div className="space-y-2">
+                                {uploadedFiles.map((file, idx) => (
+                                    <div key={idx} className="flex justify-between items-center bg-gray-800 p-3 rounded border border-gray-700">
+                                        <span className="truncate">{file.name}</span>
+                                        <button onClick={() => removeFile(idx)} className="text-red-600 hover:text-red-400">
+                                            <Trash2 size={18} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                            
+                            {isProcessing && (
+                                <div className="mt-4">
+                                    <div className="flex justify-between text-sm mb-1 text-gray-400">
+                                        <span>Processando...</span>
+                                        <span>{Math.round((progress.current / progress.total) * 100)}%</span>
+                                    </div>
+                                    <div className="w-full bg-gray-700 rounded-full h-2.5">
+                                        <div className="bg-red-600 h-2.5 rounded-full transition-all duration-300" style={{ width: `${(progress.current / progress.total) * 100}%` }}></div>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {/* Logs Panel */}
+                            {logs.length > 0 && (
+                                <div className="mt-4 bg-black p-4 rounded border border-gray-700 h-48 overflow-y-auto font-mono text-xs text-green-400">
+                                    {logs.map((log, i) => (
+                                        <div key={i}>{log}</div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* OCR Result Area */}
+                            {ocrResult && (
+                                <div className="mt-4 bg-white text-black p-4 rounded h-64 overflow-y-auto whitespace-pre-wrap font-mono text-sm">
+                                    {ocrResult}
+                                </div>
+                            )}
+
+                            {!convertedFile ? (
+                                <button 
+                                    onClick={startConversion}
+                                    disabled={isProcessing}
+                                    className="w-full mt-6 bg-white text-black hover:bg-gray-200 font-black py-4 rounded uppercase tracking-wider transition flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {isProcessing ? 'Processando...' : 'Converter Agora'}
+                                </button>
+                            ) : (
+                                <a 
+                                    href={convertedFile.url} 
+                                    download={convertedFile.name}
+                                    className="w-full mt-6 bg-green-600 hover:bg-green-700 text-white font-black py-4 rounded uppercase tracking-wider transition flex justify-center items-center gap-2 animate-pulse"
+                                    onClick={() => {
+                                        setConvertedFile(null);
+                                        setUploadedFiles([]);
+                                    }}
+                                >
+                                    <Download size={24} />
+                                    Baixar {convertedFile.name}
+                                </a>
+                            )}
+                        </div>
+                    )}
+                </div>
+              </div>
+            );
+          }
+
+          if (activeSection === 'landing') {
+            return (
+              <div className="min-h-screen bg-black text-white relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
+                <div className="absolute inset-0" style={{
+                  backgroundImage: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23FF0000" fill-opacity="0.05"%3E%3Cpath d="M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")'
+                }}></div>
+                
+                <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4">
+                  <div className="text-center max-w-4xl">
+                    <h1 className="text-7xl md:text-9xl font-black mb-16 tracking-tighter">
+                      PRATICODE
+                    </h1>
+                    
+                    <div className="flex flex-col sm:flex-row gap-8 justify-center items-center">
+                      <button
+                        onClick={() => setActiveSection('form')}
+                        className="bg-red-600 hover:bg-red-700 text-white font-bold py-6 px-12 text-xl uppercase tracking-wider transition-all transform hover:scale-105 shadow-lg rounded-xl min-w-[300px]"
+                      >
+                        Criar Currículo
+                      </button>
+                      
+                      <button
+                        onClick={() => setActiveSection('converter')}
+                        className="bg-gray-800 border border-gray-700 hover:bg-gray-700 text-white font-bold py-6 px-12 text-xl uppercase tracking-wider transition-all transform hover:scale-105 shadow-lg rounded-xl min-w-[300px]"
+                      >
+                        Converter Arquivos
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="min-h-screen bg-black text-white">
+              <header className="bg-gray-900 border-b border-red-600 p-4 sticky top-0 z-50">
+                <div className="max-w-7xl mx-auto flex justify-between items-center">
+                  <h1 className="text-2xl font-black text-red-600 uppercase tracking-wider">Gerador de Currículos</h1>
+                  <button
+                    onClick={() => setActiveSection('landing')}
+                    className="text-gray-400 hover:text-white transition"
+                  >
+                    ← Voltar ao Início
+                  </button>
+                </div>
+              </header>
+
+              <div className="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Form Section */}
+                <div className="space-y-6 h-fit">
+                  {/* Customization */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+                    <h2 className="text-white text-xl font-bold uppercase mb-4 tracking-wider flex items-center gap-2">
+                        <Award size={20} /> Personalização
+                    </h2>
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-gray-400 text-sm mb-2">Cor de Destaque</label>
+                            <div className="flex gap-3">
+                                {COLORS.map((color) => (
+                                    <button
+                                        key={color.value}
+                                        onClick={() => setResumeData({ ...resumeData, accentColor: color.value })}
+                                        className={`w-8 h-8 rounded-full border-2 transition ${resumeData.accentColor === color.value ? 'border-white scale-110' : 'border-transparent hover:scale-110'}`}
+                                        style={{ backgroundColor: color.value }}
+                                        title={color.name}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="block text-gray-400 text-sm mb-2">Modelo</label>
+                            <select 
+                                value={resumeData.template}
+                                onChange={(e) => setResumeData({ ...resumeData, template: e.target.value })}
+                                className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded outline-none focus:border-white transition"
+                            >
+                                <option value="modern">Moderno (Padrão)</option>
+                                <option value="executive">Executivo (Formal)</option>
+                                <option value="creative">Criativo (Bold)</option>
+                                <option value="academic">Acadêmico (Simples)</option>
+                                <option value="classic">Clássico (Tradicional)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-gray-400 text-sm mb-2">Tipografia</label>
+                            <select 
+                                value={resumeData.font}
+                                onChange={(e) => setResumeData({ ...resumeData, font: e.target.value })}
+                                className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded outline-none focus:border-white transition"
+                            >
+                                {FONTS.map(font => <option key={font.value} value={font.value}>{font.name}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                  </div>
+
+                  {/* Translation Section */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+                    <h2 className="text-white text-xl font-bold uppercase mb-4 tracking-wider flex items-center gap-2">
+                        <Globe size={20} /> Tradução Inteligente (IA)
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3">
+                        {[
+                            { code: 'en', label: 'Inglês' },
+                            { code: 'pt', label: 'Português' },
+                            { code: 'es', label: 'Espanhol' },
+                            { code: 'fr', label: 'Francês' }
+                        ].map(lang => (
+                            <button
+                                key={lang.code}
+                                onClick={() => translateResume(lang.code)}
+                                className="bg-gray-800 border border-gray-600 hover:bg-gray-700 hover:border-white text-white py-2 px-4 rounded transition text-sm font-bold uppercase"
+                            >
+                                {lang.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-gray-700">
+                        <button
+                            onClick={() => addLog("Analisando currículo com IA...", "info")}
+                            className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded uppercase tracking-wider transition flex items-center justify-center gap-2"
+                        >
+                            <Icon size={20}><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"></path><path d="M12 6v6l4 2"></path></Icon>
+                            Análise de IA (Sugestões)
+                        </button>
+                    </div>
+                  </div>
+
+                  {/* Personal Info */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider" style={{ color: resumeData.accentColor }}>Dados Pessoais</h2>
+                    
+                    <div className="flex items-center gap-4 mb-6">
+                        <div className="w-20 h-20 bg-gray-800 rounded-full overflow-hidden border-2 border-gray-700 flex items-center justify-center">
+                            {resumeData.personal.photo ? (
+                                <img src={resumeData.personal.photo} alt="Profile" className="w-full h-full object-cover" />
+                            ) : (
+                                <Icon size={32} className="text-gray-600"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></Icon>
+                            )}
+                        </div>
+                        <div>
+                            <label className="cursor-pointer bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded border border-gray-600 transition text-sm font-bold uppercase inline-block">
+                                Escolher Foto
+                                <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                            </label>
+                            {resumeData.personal.photo && (
+                                <button 
+                                    onClick={() => setResumeData(prev => ({ ...prev, personal: { ...prev.personal, photo: null } }))}
+                                    className="ml-2 text-red-500 hover:text-red-400 text-sm underline"
+                                >
+                                    Remover
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <input
+                        type="text"
+                        placeholder="Nome Completo"
+                        value={resumeData.personal.name}
+                        onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, name: e.target.value}})}
+                        className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                        style={{ color: 'white' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Título Profissional"
+                        value={resumeData.personal.title}
+                        onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, title: e.target.value}})}
+                        className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        <input
+                          type="email"
+                          placeholder="E-mail"
+                          value={resumeData.personal.email}
+                          onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, email: e.target.value}})}
+                          className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                        />
+                        <input
+                          type="tel"
+                          placeholder="Telefone"
+                          value={resumeData.personal.phone}
+                          onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, phone: e.target.value}})}
+                          className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Localização"
+                        value={resumeData.personal.location}
+                        onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, location: e.target.value}})}
+                        className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                      />
+                      <input
+                        type="url"
+                        placeholder="Site/LinkedIn"
+                        value={resumeData.personal.website}
+                        onChange={(e) => setResumeData({...resumeData, personal: {...resumeData.personal, website: e.target.value}})}
+                        className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition focus:border-current"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Professional Summary */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider" style={{ color: resumeData.accentColor }}>Resumo Profissional</h2>
+                    <textarea
+                      placeholder="Escreva um resumo poderoso da sua jornada profissional..."
+                      value={resumeData.summary}
+                      onChange={(e) => setResumeData({...resumeData, summary: e.target.value})}
+                      rows="4"
+                      className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded outline-none transition resize-none focus:border-current"
+                    />
+                  </div>
+
+                  {/* Work Experience */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider flex items-center gap-2" style={{ color: resumeData.accentColor }}>
+                      <Briefcase size={24} />
+                      Experiência Profissional
+                    </h2>
+                    {resumeData.experience.map((exp, index) => (
+                      <div 
+                        key={index} 
+                        className="mb-6 p-4 bg-gray-800 rounded border border-gray-700 cursor-move"
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, index, 'experience')}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => handleDropItem(e, index, 'experience')}
+                      >
+                        <div className="flex justify-between items-start mb-4">
+                          <span className="font-bold" style={{ color: resumeData.accentColor }}>Experiência #{index + 1}</span>
+                          <button
+                            onClick={() => removeExperience(index)}
+                            className="hover:opacity-75 transition"
+                            style={{ color: resumeData.accentColor }}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                        <div className="space-y-3">
+                          <input
+                            type="text"
+                            placeholder="Nome da Empresa"
+                            value={exp.company}
+                            onChange={(e) => updateExperience(index, 'company', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Cargo/Função"
+                            value={exp.position}
+                            onChange={(e) => updateExperience(index, 'position', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Período (ex: 2020 - 2023)"
+                            value={exp.period}
+                            onChange={(e) => updateExperience(index, 'period', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <textarea
+                            placeholder="Principais conquistas e responsabilidades..."
+                            value={exp.description}
+                            onChange={(e) => updateExperience(index, 'description', e.target.value)}
+                            rows="3"
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition resize-none focus:border-current"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      onClick={addExperience}
+                      className="w-full text-white font-bold py-3 px-4 rounded uppercase tracking-wider transition flex items-center justify-center gap-2 hover:opacity-90"
+                      style={{ backgroundColor: resumeData.accentColor }}
+                    >
+                      <Plus size={20} />
+                      Adicionar Experiência
+                    </button>
+                  </div>
+
+                  {/* Education */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider flex items-center gap-2" style={{ color: resumeData.accentColor }}>
+                      <GraduationCap size={24} />
+                      Educação
+                    </h2>
+                    {resumeData.education.map((edu, index) => (
+                      <div 
+                        key={index} 
+                        className="mb-6 p-4 bg-gray-800 rounded border border-gray-700 cursor-move"
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, index, 'education')}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => handleDropItem(e, index, 'education')}
+                      >
+                        <div className="flex justify-between items-start mb-4">
+                          <span className="font-bold" style={{ color: resumeData.accentColor }}>Educação #{index + 1}</span>
+                          <button
+                            onClick={() => removeEducation(index)}
+                            className="hover:opacity-75 transition"
+                            style={{ color: resumeData.accentColor }}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                        <div className="space-y-3">
+                          <input
+                            type="text"
+                            placeholder="Escola/Universidade"
+                            value={edu.school}
+                            onChange={(e) => updateEducation(index, 'school', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Grau/Certificação"
+                            value={edu.degree}
+                            onChange={(e) => updateEducation(index, 'degree', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Período (ex: 2016 - 2020)"
+                            value={edu.period}
+                            onChange={(e) => updateEducation(index, 'period', e.target.value)}
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <textarea
+                            placeholder="Detalhes adicionais (notas, honras, etc.)"
+                            value={edu.details}
+                            onChange={(e) => updateEducation(index, 'details', e.target.value)}
+                            rows="2"
+                            className="w-full bg-gray-900 border border-gray-700 text-white px-4 py-2 rounded outline-none transition resize-none focus:border-current"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      onClick={addEducation}
+                      className="w-full text-white font-bold py-3 px-4 rounded uppercase tracking-wider transition flex items-center justify-center gap-2 hover:opacity-90"
+                      style={{ backgroundColor: resumeData.accentColor }}
+                    >
+                      <Plus size={20} />
+                      Adicionar Educação
+                    </button>
+                  </div>
+
+                  {/* Skills */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider flex items-center gap-2" style={{ color: resumeData.accentColor }}>
+                      <Award size={24} />
+                      Habilidades
+                    </h2>
+                    <div className="space-y-3">
+                      {resumeData.skills.map((skill, index) => (
+                        <div key={index} className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Nome da habilidade"
+                            value={skill}
+                            onChange={(e) => updateSkill(index, e.target.value)}
+                            className="flex-1 bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <button
+                            onClick={() => removeSkill(index)}
+                            className="bg-gray-800 border hover:text-white px-3 rounded transition"
+                            style={{ borderColor: resumeData.accentColor, color: resumeData.accentColor }}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      onClick={addSkill}
+                      className="w-full mt-4 text-white font-bold py-3 px-4 rounded uppercase tracking-wider transition flex items-center justify-center gap-2 hover:opacity-90"
+                      style={{ backgroundColor: resumeData.accentColor }}
+                    >
+                      <Plus size={20} />
+                      Adicionar Habilidade
+                    </button>
+                  </div>
+
+                  {/* Languages */}
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6" style={{ borderColor: resumeData.accentColor }}>
+                    <h2 className="text-2xl font-black uppercase mb-6 tracking-wider flex items-center gap-2" style={{ color: resumeData.accentColor }}>
+                      <Globe size={24} />
+                      Idiomas
+                    </h2>
+                    <div className="space-y-3">
+                      {(resumeData.languages || []).map((lang, index) => (
+                        <div key={index} className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Idioma (ex: Inglês)"
+                            value={lang.name}
+                            onChange={(e) => updateLanguage(index, 'name', e.target.value)}
+                            className="flex-1 bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          />
+                          <select
+                            value={lang.level}
+                            onChange={(e) => updateLanguage(index, 'level', e.target.value)}
+                            className="bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded outline-none transition focus:border-current"
+                          >
+                            <option>Básico</option>
+                            <option>Intermediário</option>
+                            <option>Avançado</option>
+                            <option>Fluente</option>
+                            <option>Nativo</option>
+                          </select>
+                          <button
+                            onClick={() => removeLanguage(index)}
+                            className="bg-gray-800 border hover:text-white px-3 rounded transition"
+                            style={{ borderColor: resumeData.accentColor, color: resumeData.accentColor }}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      onClick={addLanguage}
+                      className="w-full mt-4 text-white font-bold py-3 px-4 rounded uppercase tracking-wider transition flex items-center justify-center gap-2 hover:opacity-90"
+                      style={{ backgroundColor: resumeData.accentColor }}
+                    >
+                      <Plus size={20} />
+                      Adicionar Idioma
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preview Section */}
+                <div className="sticky top-20 h-fit">
+                  <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 mb-4" style={{ borderColor: resumeData.accentColor }}>
+                    <div className="flex flex-col xl:flex-row justify-between items-center mb-4 gap-4">
+                      <h2 className="text-2xl font-black uppercase tracking-wider" style={{ color: resumeData.accentColor }}>Pré-visualização</h2>
+                      <div className="flex flex-wrap gap-2 justify-center">
+                          <input
+                            type="file"
+                            ref={jsonInputRef}
+                            className="hidden"
+                            accept=".json"
+                            onChange={loadJSON}
+                          />
+                          <button
+                            onClick={saveJSON}
+                            className="bg-gray-800 border border-gray-600 text-gray-300 hover:bg-gray-700 hover:text-white font-bold py-2 px-4 rounded uppercase tracking-wider transition text-sm"
+                          >
+                            Salvar JSON
+                          </button>
+                          <button
+                            onClick={() => jsonInputRef.current.click()}
+                            className="bg-gray-800 border border-gray-600 text-gray-300 hover:bg-gray-700 hover:text-white font-bold py-2 px-4 rounded uppercase tracking-wider transition text-sm"
+                          >
+                            Carregar JSON
+                          </button>
+                          <button
+                            onClick={downloadPDF}
+                            className="bg-black border hover:text-white font-bold py-2 px-6 rounded uppercase tracking-wider transition flex items-center gap-2"
+                            style={{ borderColor: resumeData.accentColor, color: resumeData.accentColor }}
+                          >
+                            <Download size={18} />
+                            {useServerMode ? 'Gerar PDF (Server)' : 'Gerar PDF (Local)'}
+                          </button>
+                      </div>
+                    </div>
+                    
+                    <div ref={previewRef} className="bg-white text-black p-8 rounded shadow-2xl min-h-[600px]" style={{ fontFamily: resumeData.font }}>
+                      {/* Resume Preview */}
+                      <div className={`border-b-4 pb-6 mb-6 ${resumeData.template === 'executive' || resumeData.template === 'classic' ? 'text-center' : 'flex justify-between items-start'}`} style={{ borderColor: resumeData.accentColor, borderBottomWidth: resumeData.template === 'classic' ? '1px' : '4px' }}>
+                        
+                        {(resumeData.template === 'executive' || resumeData.template === 'classic') && resumeData.personal.photo && (
+                            <div className="flex justify-center mb-4">
+                                <img src={resumeData.personal.photo} className="w-32 h-32 rounded-full object-cover border-4" style={{ borderColor: resumeData.accentColor }} />
+                            </div>
+                        )}
+
+                        <div className="flex-1">
+                            <h1 className="text-4xl font-black uppercase text-gray-900 tracking-tight">
+                            {resumeData.personal.name || 'Seu Nome'}
+                            </h1>
+                            <p className="text-xl font-bold uppercase tracking-wide mt-2" style={{ color: resumeData.accentColor }}>
+                            {resumeData.personal.title || 'Título Profissional'}
+                            </p>
+                            <div className={`flex flex-wrap gap-4 mt-4 text-sm text-gray-600 ${resumeData.template === 'executive' || resumeData.template === 'classic' ? 'justify-center' : ''}`}>
+                            {resumeData.personal.email && (
+                                <div className="flex items-center gap-1">
+                                <Mail size={14} />
+                                {resumeData.personal.email}
+                                </div>
+                            )}
+                            {resumeData.personal.phone && (
+                                <div className="flex items-center gap-1">
+                                <Phone size={14} />
+                                {resumeData.personal.phone}
+                                </div>
+                            )}
+                            {resumeData.personal.location && (
+                                <div className="flex items-center gap-1">
+                                <MapPin size={14} />
+                                {resumeData.personal.location}
+                                </div>
+                            )}
+                            {resumeData.personal.website && (
+                                <div className="flex items-center gap-1">
+                                <Globe size={14} />
+                                {resumeData.personal.website}
+                                </div>
+                            )}
+                            </div>
+                        </div>
+
+                        {!(resumeData.template === 'executive' || resumeData.template === 'classic') && resumeData.personal.photo && (
+                            <div className="ml-6">
+                                <img src={resumeData.personal.photo} className="w-32 h-32 rounded-full object-cover border-4" style={{ borderColor: resumeData.accentColor }} />
+                            </div>
+                        )}
+                      </div>
+
+                      {resumeData.summary && (
+                        <div className="mb-6">
+                          <h2 className="text-xl font-black uppercase mb-3 border-l-4 pl-3" style={{ color: resumeData.accentColor, borderColor: resumeData.accentColor }}>
+                            Resumo Profissional
+                          </h2>
+                          <p className="text-gray-700 leading-relaxed">{resumeData.summary}</p>
+                        </div>
+                      )}
+
+                      {resumeData.experience.length > 0 && (
+                        <div className="mb-6">
+                          <h2 className="text-xl font-black uppercase mb-3 border-l-4 pl-3" style={{ color: resumeData.accentColor, borderColor: resumeData.accentColor }}>
+                            Experiência Profissional
+                          </h2>
+                          {resumeData.experience.map((exp, index) => (
+                            exp.company && (
+                              <div key={index} className="mb-4">
+                                <div className="flex justify-between items-start mb-1">
+                                  <h3 className="font-bold text-gray-900">{exp.position}</h3>
+                                  <span className="text-sm text-gray-600">{exp.period}</span>
+                                </div>
+                                <p className="font-semibold mb-2" style={{ color: resumeData.accentColor }}>{exp.company}</p>
+                                <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-line">
+                                  {exp.description}
+                                </p>
+                              </div>
+                            )
+                          ))}
+                        </div>
+                      )}
+
+                      {resumeData.education.length > 0 && (
+                        <div className="mb-6">
+                          <h2 className="text-xl font-black uppercase mb-3 border-l-4 pl-3" style={{ color: resumeData.accentColor, borderColor: resumeData.accentColor }}>
+                            Educação
+                          </h2>
+                          {resumeData.education.map((edu, index) => (
+                            edu.school && (
+                              <div key={index} className="mb-4">
+                                <div className="flex justify-between items-start mb-1">
+                                  <h3 className="font-bold text-gray-900">{edu.degree}</h3>
+                                  <span className="text-sm text-gray-600">{edu.period}</span>
+                                </div>
+                                <p className="font-semibold mb-2" style={{ color: resumeData.accentColor }}>{edu.school}</p>
+                                {edu.details && (
+                                  <p className="text-gray-700 text-sm">{edu.details}</p>
+                                )}
+                              </div>
+                            )
+                          ))}
+                        </div>
+                      )}
+
+                      {resumeData.skills.filter(s => s.trim()).length > 0 && (
+                        <div>
+                          <h2 className="text-xl font-black uppercase mb-3 border-l-4 pl-3" style={{ color: resumeData.accentColor, borderColor: resumeData.accentColor }}>
+                            Habilidades
+                          </h2>
+                          <div className="flex flex-wrap gap-2">
+                            {resumeData.skills.filter(s => s.trim()).map((skill, index) => (
+                              <span
+                                key={index}
+                                className="text-white px-3 py-1 text-sm font-semibold uppercase tracking-wide"
+                                style={{ backgroundColor: resumeData.accentColor }}
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {(resumeData.languages || []).filter(l => l.name.trim()).length > 0 && (
+                        <div className="mt-6">
+                          <h2 className="text-xl font-black uppercase mb-3 border-l-4 pl-3" style={{ color: resumeData.accentColor, borderColor: resumeData.accentColor }}>
+                            Idiomas
+                          </h2>
+                          <div className="grid grid-cols-2 gap-4">
+                            {resumeData.languages.filter(l => l.name.trim()).map((lang, index) => (
+                              <div key={index} className="flex justify-between items-center border-b border-gray-200 pb-1">
+                                <span className="font-bold text-gray-800">{lang.name}</span>
+                                <span className="text-sm text-gray-600 italic">{lang.level}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ResumeGenerator />);
+    </script>
+</body>
+</html>
